@@ -3,6 +3,7 @@ import OpenAI from "openai";
 import { db } from "~/lib/db.server";
 import { type ChatSession, type Document } from "~/lib/types";
 import { convertOpenApiToTools } from "~/lib/openapi.server";
+import { buildSystemPrompt } from "~/lib/prompts.server";
 
 function formatDocuments(docs: Document[]): string {
     let text = "";
@@ -62,12 +63,9 @@ export async function action({ request }: ActionFunctionArgs) {
         const context = formatDocuments(documents);
         const { tools, toolMap } = convertOpenApiToTools(apis);
 
-        const systemPrompt = `You are a helpful assistant in a knowledge management app. 
-Here is the context from the user's documents:
-${context}
+        const apiDescriptions = apis.map(api => `- ${api.name}: ${api.description || "No description provided."}`).join("\n");
 
-You also have access to external tools/APIs. Use them when necessary to answer the user's question.
-If you use a tool, explain what you are doing.`;
+        const systemPrompt = buildSystemPrompt(context, apiDescriptions);
 
         try {
             const openai = new OpenAI({
@@ -85,18 +83,22 @@ If you use a tool, explain what you are doing.`;
                 }))
             ];
 
-            // First call to OpenAI
-            let completion = await openai.chat.completions.create({
-                messages,
-                model: model,
-                tools: tools.length > 0 ? tools : undefined,
-            });
+            // Loop for tool calls (max 5 turns)
+            let loopCount = 0;
+            const MAX_LOOPS = 5;
+            let assistantMessage: any;
 
-            let assistantMessage = completion.choices[0].message;
+            while (loopCount < MAX_LOOPS) {
+                // Call OpenAI
+                let completion = await openai.chat.completions.create({
+                    messages,
+                    model: model,
+                    tools: tools.length > 0 ? tools : undefined,
+                });
 
-            // Handle Tool Calls
-            if (assistantMessage.tool_calls) {
-                // Append assistant's tool call message to history
+                assistantMessage = completion.choices[0].message;
+
+                // Append assistant's message to history
                 messages.push(assistantMessage);
                 chat.messages.push({
                     role: "assistant",
@@ -104,6 +106,12 @@ If you use a tool, explain what you are doing.`;
                     tool_calls: assistantMessage.tool_calls
                 });
 
+                // If no tool calls, we are done
+                if (!assistantMessage.tool_calls || assistantMessage.tool_calls.length === 0) {
+                    break;
+                }
+
+                // Handle Tool Calls
                 for (const toolCall of assistantMessage.tool_calls) {
                     const call = toolCall as any; // Cast to avoid strict type issues with custom tool calls
                     const toolName = call.function.name;
@@ -139,28 +147,52 @@ If you use a tool, explain what you are doing.`;
                         // Execute Request
                         let result = "";
                         try {
-                            const res = await fetch(urlObj.toString(), {
-                                method: method.toUpperCase(),
-                                headers: {
-                                    "Content-Type": "application/json",
-                                    ...(api.headers || {})
-                                },
-                                // Body for POST/PUT? Simplified: if POST/PUT and args left, send as body.
-                                // For now, assuming GET mostly or query params.
-                            });
+                            const methodUpper = method.toUpperCase();
+                            const headers: Record<string, string> = {
+                                "Content-Type": "application/json",
+                                ...(api.headers || {})
+                            };
+
+                            const options: RequestInit = {
+                                method: methodUpper,
+                                headers
+                            };
+
+                            if (methodUpper !== "GET" && methodUpper !== "HEAD") {
+                                // For POST/PUT/PATCH/DELETE, send args as body
+                                options.body = JSON.stringify(toolArgs);
+                            }
+
+                            const res = await fetch(urlObj.toString(), options);
                             const data = await res.text();
                             result = data.slice(0, 2000); // Truncate
 
-                            // Increment usage count
-                            await db.incrementApiUsage(api.id);
+                            // Log usage
+                            await db.logApiUsage(
+                                api.id,
+                                method.toUpperCase(),
+                                urlObj.pathname,
+                                res.status,
+                                JSON.stringify(toolArgs),
+                                result
+                            );
                         } catch (e: any) {
                             result = `Error: ${e.message}`;
+                            // Log error usage
+                            await db.logApiUsage(
+                                api.id,
+                                method.toUpperCase(),
+                                urlObj.pathname,
+                                500,
+                                JSON.stringify(toolArgs),
+                                e.message
+                            );
                         }
 
                         const toolMsg = {
                             role: "tool",
                             tool_call_id: toolCall.id,
-                            content: result
+                            content: result + "\n\n[System Instruction: Verify the above tool output. If it indicates failure or error, analyze the cause and RETRY the tool call with corrected arguments. If successful, proceed.]"
                         };
                         messages.push(toolMsg);
                         chat.messages.push(toolMsg as any); // Cast to avoid strict type issues if types aren't fully propagated yet
@@ -175,18 +207,9 @@ If you use a tool, explain what you are doing.`;
                     }
                 }
 
-                // Second call to OpenAI with tool results
-                completion = await openai.chat.completions.create({
-                    messages,
-                    model: model,
-                    // tools: tools // Optional to keep tools available
-                });
-
-                assistantMessage = completion.choices[0].message;
+                loopCount++;
             }
 
-            const finalContent = assistantMessage.content || "No response";
-            chat.messages.push({ role: "assistant", content: finalContent });
             await db.saveChat(chat);
 
             return { chat };

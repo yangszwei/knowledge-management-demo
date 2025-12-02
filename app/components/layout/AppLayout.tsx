@@ -16,7 +16,7 @@ export function AppLayout({ documents, chats, apis }: AppLayoutProps) {
     const [selectedDocId, setSelectedDocId] = useState<string | null>("root");
     const [selectedChatId, setSelectedChatId] = useState<string | null>(null);
 
-    const [sidebarTab, setSidebarTab] = useState<"knowledge" | "chat">("knowledge");
+    const [sidebarTab, setSidebarTab] = useState<"cookbook" | "chat">("cookbook");
     const [viewMode, setViewMode] = useState<"split" | "api">("split");
 
     const selectedDoc = findDocument(documents, selectedDocId);
@@ -54,7 +54,7 @@ export function AppLayout({ documents, chats, apis }: AppLayoutProps) {
                             selectedDocId={selectedDocId}
                             onSelectDoc={(id) => {
                                 setSelectedDocId(id);
-                                setSidebarTab("knowledge");
+                                setSidebarTab("cookbook");
                                 setViewMode("split");
                             }}
                             selectedChatId={selectedChatId}
@@ -98,6 +98,11 @@ export function AppLayout({ documents, chats, apis }: AppLayoutProps) {
                                         onNewChat={(id) => {
                                             setSelectedChatId(id);
                                             setSidebarTab("chat");
+                                        }}
+                                        onOpenDocument={(id) => {
+                                            setSelectedDocId(id);
+                                            setSidebarTab("cookbook"); // Switch sidebar to cookbook to show the file tree
+                                            setViewMode("split"); // Ensure we are in split view
                                         }}
                                     />
                                 </div>

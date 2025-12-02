@@ -7,8 +7,8 @@ import { useFetcher } from "react-router";
 interface SidebarProps {
     documents: Document[];
     chats: ChatSession[];
-    activeTab: "knowledge" | "chat";
-    onTabChange: (tab: "knowledge" | "chat") => void;
+    activeTab: "cookbook" | "chat";
+    onTabChange: (tab: "cookbook" | "chat") => void;
     onApiClick: () => void;
     isApiActive: boolean;
     selectedDocId: string | null;
@@ -36,7 +36,7 @@ export function Sidebar({
         // In a real app, we'd want to add to the currently selected folder
         const newDoc: Document = {
             id: crypto.randomUUID(),
-            title: "New Document",
+            title: "New Recipe",
             content: "",
             children: []
         };
@@ -73,16 +73,16 @@ export function Sidebar({
             <div className="flex border-b border-neutral-200">
                 <button
                     type="button"
-                    onClick={() => onTabChange("knowledge")}
+                    onClick={() => onTabChange("cookbook")}
                     className={clsx(
                         "flex-1 py-3 px-4 flex items-center justify-center gap-2 text-sm font-medium transition-colors focus:outline-none",
-                        activeTab === "knowledge"
+                        activeTab === "cookbook"
                             ? "text-blue-600 border-b-2 border-blue-600 bg-white"
                             : "text-neutral-500 hover:text-neutral-900 hover:bg-white"
                     )}
                 >
                     <FileText size={16} />
-                    Knowledge
+                    Cookbook
                 </button>
                 <button
                     type="button"
@@ -95,21 +95,21 @@ export function Sidebar({
                     )}
                 >
                     <MessageSquare size={16} />
-                    Chats
+                    Assistant
                 </button>
             </div>
 
             {/* Content */}
             <div className="flex-1 overflow-y-auto p-2">
-                {activeTab === "knowledge" ? (
+                {activeTab === "cookbook" ? (
                     <div className="space-y-1">
                         <div className="flex items-center justify-between px-2 py-1 mb-2">
-                            <span className="text-xs font-semibold text-neutral-500 uppercase tracking-wider">Explorer</span>
+                            <span className="text-xs font-semibold text-neutral-500 uppercase tracking-wider">Recipes</span>
                             <button
                                 type="button"
                                 onClick={handleCreateDoc}
                                 className="text-neutral-400 hover:text-blue-600 p-1 rounded hover:bg-neutral-200 focus:outline-none"
-                                title="Create New Document"
+                                title="Create New Recipe"
                             >
                                 <Plus size={14} />
                             </button>

@@ -28,12 +28,22 @@ export async function action({ request }: ActionFunctionArgs) {
         const id = formData.get("id") as string;
         const title = formData.get("title") as string;
         const content = formData.get("content") as string;
+        const metadataJson = formData.get("metadata") as string;
 
         if (!id || !title) { // Content can be empty
             return { error: "Missing required fields" };
         }
 
-        await db.updateDocument(id, title, content || "");
+        let metadata = undefined;
+        if (metadataJson) {
+            try {
+                metadata = JSON.parse(metadataJson);
+            } catch (e) {
+                // Ignore invalid metadata JSON
+            }
+        }
+
+        await db.updateDocument(id, title, content || "", metadata);
         return { success: true };
     }
 

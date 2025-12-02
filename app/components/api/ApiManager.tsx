@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useFetcher } from "react-router";
 import { type ApiDefinition } from "~/lib/types";
-import { Trash2, Plus, Save, Code, MessageSquare, Play } from "lucide-react";
+import { Trash2, Plus, Save, Code, MessageSquare, Play, ChevronDown, ChevronRight } from "lucide-react";
 import clsx from "clsx";
 
 export function ApiManager() {
@@ -279,6 +279,12 @@ export function ApiManager() {
                                 </div>
                             ) : (
                                 <div className="flex-1 flex flex-col overflow-hidden">
+                                    {/* Tabs for Details / Logs */}
+                                    <div className="flex border-b border-neutral-200 mb-2">
+                                        <button className="px-4 py-2 text-sm font-medium text-blue-600 border-b-2 border-blue-600">Endpoints</button>
+                                        {/* Future: Add Logs tab switcher if needed, for now just show below or split */}
+                                    </div>
+
                                     <div className="flex-1 overflow-y-auto space-y-2">
                                         {paths.length === 0 && (
                                             <div className="text-center text-neutral-400 py-8 text-sm">
@@ -305,10 +311,35 @@ export function ApiManager() {
                                         ))}
                                     </div>
 
+                                    {/* Logs Section */}
+                                    {selectedApi?.logs && selectedApi.logs.length > 0 && (
+                                        <div className="h-1/3 border-t border-neutral-200 pt-2 flex flex-col mt-2">
+                                            <h4 className="text-sm font-semibold text-neutral-900 mb-2 px-1">Recent Usage Logs</h4>
+                                            <div className="flex-1 overflow-y-auto bg-neutral-50 rounded-lg border border-neutral-200">
+                                                <table className="w-full text-left text-xs">
+                                                    <thead className="bg-neutral-100 text-neutral-500 font-medium border-b border-neutral-200">
+                                                        <tr>
+                                                            <th className="px-3 py-2 w-4"></th>
+                                                            <th className="px-3 py-2">Time</th>
+                                                            <th className="px-3 py-2">Method</th>
+                                                            <th className="px-3 py-2">Endpoint</th>
+                                                            <th className="px-3 py-2">Status</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody className="divide-y divide-neutral-200">
+                                                        {selectedApi.logs.map((log, i) => (
+                                                            <LogRow key={i} log={log} />
+                                                        ))}
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </div>
+                                    )}
+
                                     {testResult && (
-                                        <div className="h-1/2 border-t border-neutral-200 pt-4 flex flex-col mt-4">
+                                        <div className="h-1/3 border-t border-neutral-200 pt-4 flex flex-col mt-4">
                                             <div className="flex items-center justify-between mb-2">
-                                                <h4 className="text-sm font-semibold text-neutral-900">Response</h4>
+                                                <h4 className="text-sm font-semibold text-neutral-900">Test Response</h4>
                                                 <span className={clsx(
                                                     "text-xs px-2 py-0.5 rounded font-medium",
                                                     testResult.status >= 400 ? "bg-red-100 text-red-700" : "bg-green-100 text-green-700"
@@ -333,5 +364,58 @@ export function ApiManager() {
                 </div>
             </div>
         </div>
+    );
+}
+
+function LogRow({ log }: { log: any }) {
+    const [expanded, setExpanded] = useState(false);
+    return (
+        <>
+            <tr
+                className={clsx("hover:bg-white cursor-pointer", expanded && "bg-blue-50/50")}
+                onClick={() => setExpanded(!expanded)}
+            >
+                <td className="px-3 py-2 text-neutral-400">
+                    {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+                </td>
+                <td className="px-3 py-2 text-neutral-500 whitespace-nowrap">
+                    {new Date(log.timestamp).toLocaleTimeString()}
+                </td>
+                <td className="px-3 py-2 font-mono font-semibold text-neutral-700">
+                    {log.method}
+                </td>
+                <td className="px-3 py-2 font-mono text-neutral-600 truncate max-w-[150px]" title={log.endpoint}>
+                    {log.endpoint}
+                </td>
+                <td className="px-3 py-2">
+                    <span className={clsx(
+                        "px-1.5 py-0.5 rounded text-[10px] font-bold",
+                        log.status >= 400 ? "bg-red-100 text-red-700" : "bg-green-100 text-green-700"
+                    )}>
+                        {log.status}
+                    </span>
+                </td>
+            </tr>
+            {expanded && (
+                <tr className="bg-neutral-50/50">
+                    <td colSpan={5} className="px-3 py-2 border-t border-neutral-100">
+                        <div className="grid grid-cols-2 gap-4">
+                            <div>
+                                <div className="text-[10px] font-bold text-neutral-500 uppercase mb-1">Request Body</div>
+                                <pre className="text-[10px] font-mono bg-white p-2 rounded border border-neutral-200 overflow-x-auto max-h-40">
+                                    {log.requestBody || "No body"}
+                                </pre>
+                            </div>
+                            <div>
+                                <div className="text-[10px] font-bold text-neutral-500 uppercase mb-1">Response Body</div>
+                                <pre className="text-[10px] font-mono bg-white p-2 rounded border border-neutral-200 overflow-x-auto max-h-40">
+                                    {log.responseBody || "No body"}
+                                </pre>
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+            )}
+        </>
     );
 }
