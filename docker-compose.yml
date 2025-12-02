@@ -1,0 +1,14 @@
+services:
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    volumes:
+      - data_volume:/app/data
+    environment:
+      - DATA_DIR=/app/data
+      - NODE_ENV=production
+    restart: unless-stopped
+
+volumes:
+  data_volume:

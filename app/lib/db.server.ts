@@ -4,7 +4,9 @@ import path from "path";
 import { type Document, type ChatSession, type ChatMessage, type ApiDefinition, type RecipeMetadata } from "./types";
 import { SYSTEM_APIS } from "./apis.server";
 
-const DB_PATH = path.join(process.cwd(), "data.json");
+const DB_PATH = process.env.DATA_DIR
+    ? path.join(process.env.DATA_DIR, "data.json")
+    : path.join(process.cwd(), "data.json");
 
 export interface Database {
     documents: Document[];
